@@ -1,0 +1,6 @@
+[data]
+kind = "wine"
+[study]
+k = 2
+top_m = [5,10]
+methods = ["ch", "two_step", "all_features"]

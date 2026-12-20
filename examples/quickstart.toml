@@ -1,0 +1,14 @@
+# Small offline example. Use plan to inspect the budget before running.
+[data]
+kind = "moons"
+per_class = 30
+noise_features = 3
+
+[study]
+k = 2
+methods = ["ch", "ch_all", "two_step"]
+models = ["svm", "knn"]
+top_m = [2, 5]
+outer_folds = 3
+inner_folds = 2
+seed = 42

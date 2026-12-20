@@ -1,0 +1,26 @@
+# Full comparison on modest synthetic data. Wrapper cost grows combinatorially.
+[data]
+kind = "blobs"
+per_class = 200
+noise_features = 8
+
+[study]
+k = 2
+methods = ["ch", "ch_all", "two_step", "mmd", "sinkhorn", "relieff", "wrapper"]
+models = ["svm", "rf", "knn"]
+top_m = [5, 10, 20]
+two_step_sizes = "exact"
+baseline_sizes = "exact"
+outer_folds = 5
+inner_folds = 4
+seed = 42
+n_jobs = 1
+backend = "auto"
+tol = 1e-10
+
+[filters]
+sample_cap = 200
+relief_neighbors = 100
+sinkhorn_factor = 0.05
+sinkhorn_tol = 1e-7
+sinkhorn_steps = 3000

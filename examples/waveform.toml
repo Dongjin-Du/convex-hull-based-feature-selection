@@ -1,0 +1,11 @@
+# Waveform Generator v2. UCI file with 40 numeric columns and the class.
+[data]
+kind = "csv"
+path = "../data/waveform-+noise.data"
+header = false
+target = -1
+
+[study]
+k = 3
+top_m = [10, 20, 30, 40, 50]
+methods = ["ch", "ch_all", "two_step"]
