@@ -1,0 +1,21 @@
+# Output of Make_SHM_CSV.ipynb. One unpaired 90-sample trace per instrument file.
+[data]
+kind = "csv"
+path = "../data/prepared/signals.csv"
+target = "label"
+
+[signal]
+wavelet = "ricker"
+scales = 40
+mixup = "cross"
+max_augmented = 100000
+
+[study]
+k = 4
+methods = ["ch", "ch_all", "two_step"]
+models = ["svm", "rf", "knn"]
+top_m = [10, 20, 30, 40, 50]
+seed = 42
+outer_folds = 5
+inner_folds = 4
+chunk_size = 128

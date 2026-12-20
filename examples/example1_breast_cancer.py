@@ -21,7 +21,7 @@ from convex_feature_select.plot import plot_delta_ch_ranking, plot_feature_space
 # 1. Load data
 # ---------------------------------------------------------------------------
 X, y = load_breast_cancer(return_X_y=True)
-feature_names = load_breast_cancer().feature_names.tolist()
+feature_names = list(load_breast_cancer().feature_names)
 
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y,

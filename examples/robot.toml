@@ -1,0 +1,11 @@
+# UCI Wall-Following Robot Navigation, 24 sensors and a class label.
+[data]
+kind = "csv"
+path = "../data/sensor_readings_24.data"
+header = false
+target = -1
+
+[study]
+k = 3
+top_m = [10, 50]
+methods = ["ch", "ch_all", "two_step"]

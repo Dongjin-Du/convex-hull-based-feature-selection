@@ -1,0 +1,26 @@
+# Source-style candidate sizes and optional third-party baselines.
+# Requires the reference extra. Run plan first. The wrapper can take days.
+[data]
+kind = "breast_cancer"
+# For a historical numeric cache instead use kind = "npz" and
+# path = "../data/breast_cancer.npz"
+
+[study]
+methods = ["ch_all", "ch", "mmd", "sinkhorn", "relieff", "two_step", "wrapper"]
+k = 3
+top_m = [10, 20, 30, 40, 50]
+two_step_sizes = "exact"
+baseline_sizes = "exact"
+outer_folds = 5
+inner_folds = 4
+seed = 42
+models = ["svm", "rf", "knn"]
+n_jobs = 1
+chunk_size = 128
+distance_scaling = "training"
+
+[filters]
+sample_cap = 200
+bandwidth = "matrix"
+relief_backend = "skrebate"
+sinkhorn_backend = "pot"

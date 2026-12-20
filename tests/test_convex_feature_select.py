@@ -252,7 +252,7 @@ class TestConvexHullFeatureSelector:
 
     def test_get_feature_names_out(self):
         X, y = load_iris(return_X_y=True)
-        names = load_iris().feature_names.tolist()
+        names = list(load_iris().feature_names)
         sel = ConvexHullFeatureSelector(n_features_to_select=2, estimator=None)
         sel.fit(X, y)
         out = sel.get_feature_names_out(names)

@@ -1,99 +1,92 @@
-# convex-feature-select
+# Convex hull-based feature selection
 
-A scikit-learn compatible Python package for **two-step, convex hull-based feature selection** for classification tasks.
+Select a small set of features for classification using class-specific convex hulls. This repository provides the original `convex_feature_select` API and the CHFS2 research workflow in one Python distribution.
 
----
+## How the two steps work
 
-## Background
+For each candidate subset, construct a closed convex hull for each class using the training rows. The score $\Delta_{CH}$ is the fraction of training points that belong to exactly one hull. A larger value indicates less overlap at the observed points.
 
-This package implements the methodology proposed in:
+1. Rank the candidate subsets by $\Delta_{CH}$. A classifier is optional at this stage.
+2. If requested, evaluate the top *m* candidates with a classifier and keep the subset with the highest mean validation score.
 
-> Du, D., Karve, P., & Mahadevan, S. (2025). *Feature selection for classification models using feature space geometric structure revealed by convex hulls.* (under review)
-
-### Core idea
-
-**Step 1 – Δ_CH screening (filter step)**
-
-For each candidate feature subset *S*, construct one convex hull per class in the feature subspace.  A data point is *confusing* if it lies inside more than one hull — meaning the classes geometrically overlap at that point.  The dissimilarity metric is:
-
-$$\Delta_{CH}(S) = \frac{1}{n_d} \sum_{P=1}^{n_d} \mathbf{1}\!\left[\sum_{i=1}^{n_c} HV_i^S(P) = 1\right]$$
-
-Higher Δ_CH → better class separation → more promising feature subset.  All candidate subsets of size *k* are ranked, and the top-*m* are shortlisted.
-
-**Step 2 – Exhaustive search over top-m subsets (wrapper step)**
-
-Each shortlisted subset is evaluated by cross-validating a user-supplied classifier.  The best-scoring subset is selected.
-
-**Result:** accuracy comparable to exhaustive wrapper search, at a fraction of the cost.
-
-### Key properties of Δ_CH
-
-- **Model-agnostic** — no classifier required in Step 1
-- **Parameter-free** — convex hulls are deterministic given the data
-- **Scale-invariant** — linear scaling does not change hull membership
-- **Monotonic** — adding features can only increase Δ_CH, enabling efficient pruning
-
----
+With complete data and exact geometry, adding a feature cannot decrease the geometric score. Classifier accuracy has no such guarantee. Use `sizes="up_to"` to search smaller subsets too. The number of combinations can grow rapidly, even for modest input widths.
 
 ## Installation
 
-```bash
-pip install convex-hull-based-feature-select
-```
-
-Or from source:
+Use Python 3.10 or newer. From a clone of this repository, install the package or the full development environment.
 
 ```bash
-git clone https://github.com/Dongjin-Du/convex-hull-based-feature-selection.git
-cd convex-feature-select
-pip install -e ".[dev]"
+python -m pip install -e .
+python -m pip install -e ".[dev,signal,reference]"
 ```
 
-**Requirements:** Python ≥ 3.10, NumPy, SciPy, scikit-learn, Matplotlib.
-
----
+The `reference` extra provides POT and skrebate. The `signal` extra adds PyWavelets for alternative wavelet transforms. The default Ricker workflow uses NumPy. For locked dependencies use `uv sync --locked --all-extras`.
 
 ## Quick start
 
+Both selectors use the same geometric scoring code. Fit only on training rows. Keep any learned preprocessing inside the candidate classifier pipeline.
+
 ```python
-from sklearn.datasets import load_breast_cancer
-from sklearn.ensemble import RandomForestClassifier
-from convex-hull-based-feature-select import ConvexHullFeatureSelector
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
 
-X, y = load_breast_cancer(return_X_y=True)
+from convex_feature_select import CHFSSelector, ConvexHullFeatureSelector
 
-selector = ConvexHullFeatureSelector(
-    n_features_to_select=3,   # select k=3 features
-    top_m=50,                  # evaluate top 50 subsets in Step 2
-    estimator=RandomForestClassifier(n_estimators=100, random_state=0),
-    cv=5,
-    verbose=1,
+X, y = load_iris(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.25, random_state=42, stratify=y
 )
-selector.fit(X, y)
+model = make_pipeline(StandardScaler(), SVC())
+
+# Existing API with a full list of (column tuple, score) pairs.
+selector = ConvexHullFeatureSelector(
+    n_features_to_select=2, top_m=4, estimator=model, cv=4
+).fit(X_train, y_train)
 print(selector.summary())
 
-X_reduced = selector.transform(X)  # shape (569, 3)
+# CHFS2 transformer with a bounded shortlist and reusable validation records.
+pipeline = make_pipeline(CHFSSelector(k=2, top_m=4, estimator=model, cv=4), model)
+pipeline.fit(X_train, y_train)
+selected = pipeline[0].get_support(indices=True)
+predictions = pipeline.predict(X_test)
 ```
 
+| Interface | Screening only | Classifier step | Ranking |
+| --- | --- | --- | --- |
+| `ConvexHullFeatureSelector` | Omit the estimator or set `top_m=1` | Pass an estimator with `top_m>1`. Custom scoring is supported. | Full ranking of evaluated subsets. `max_subsets` caps enumeration. |
+| `CHFSSelector` | Set `top_m=0` (default) | A positive budget enables stratified, optionally grouped inner CV. The default estimator is a scaled RBF SVM. | Retains the shortlist. `top_m` limits storage and validation, not enumeration. |
+
+CHFS2 projects rank-deficient classes into their affine spans and checks the residual before testing membership. Complete training points belong to their own closed hulls by construction. These corrections can change scores on degenerate or near-boundary samples compared with earlier versions.
+
+## Research workflows
+
+The [main notebook](Run_CHFS2.ipynb) opens in planning mode. Set `RUN = True` to execute the selected configuration. The notebooks and [method notes](docs/methods.md) include instructions in Chinese.
+
+```bash
+chfs2 plan examples/quickstart.toml
+chfs2 run examples/quickstart.toml --out runs/demo
+chfs2 aggregate runs/demo
 ```
-[ConvexHullFeatureSelector] Step 1: ranking subsets by Δ_CH ...
-[ConvexHullFeatureSelector] Step 1 done.  Evaluated 4060 subsets.  Best Δ_CH = 0.9956  (50 subsets shortlisted for Step 2)
-[ConvexHullFeatureSelector] Step 2: CV evaluation of 50 subsets ...
-[ConvexHullFeatureSelector] Done.  Selected features: (...)
 
-ConvexHullFeatureSelector – fit summary
-  n_features_in          : 30
-  n_features_to_select   : 3
-  subsets evaluated      : 4060
-  top_m shortlisted      : 50
-  selected features      : (...)
-  Δ_CH score             : ...
-  CV accuracy            : ...
+Use a new directory for each experiment. To continue an interrupted run, add `--resume` to the run command. The manifest checks the input fingerprint, split assignments, protocol, code and dependency versions before reusing checkpoints. To run just one stage, try `chfs2 stage examples/quickstart.toml dch --out runs/staged --fold 0`.
+
+- [Quick start](examples/quickstart.toml) uses synthetic data without a download. [Full comparison](examples/comparison.toml) adds MMD, Sinkhorn, ReliefF and an exhaustive wrapper.
+- [Signal preparation](Make_SHM_CSV.ipynb) and [SHM configuration](examples/shm.toml) prepare one trace per source file. Within-class pairing happens **after splitting** and only on training rows. If several measurements come from one specimen, use its group ID at both validation levels. Precomputed mixtures with shared parents cannot be treated as independent rows.
+- [Synthetic studies](Synthetic_studies.ipynb) compare convex and non-convex class geometry. [Runtime studies](Scaling_and_figures.ipynb) generate measurements and draw figures from CSV files.
+- [Breast cancer](examples/example1_breast_cancer.py), [Iris](examples/example2_multiclass_pipeline.py) and [metric-only](examples/example3_metric_only.py) examples continue to use the original interface.
+
+The experiment runner computes rankings on each outer training partition, uses inner scores to choose among shortlisted candidates, and evaluates on held-out outer rows. Inner scores are conditional on the shortlist. Use outer predictions for performance estimates and predefine the budgets you compare.
+
+## Tests
+
+```bash
+python -m pytest -q
 ```
 
----
-
-## API reference
+## Existing API
 
 ### `ConvexHullFeatureSelector`
 
@@ -144,65 +137,6 @@ from convex_feature_select import rank_subsets
 ranking = rank_subsets(X, y, n_features_to_select=3)
 # [(feature_tuple, delta_ch_score), …] sorted descending
 ```
-
----
-
-## Using inside a scikit-learn Pipeline
-
-The selector integrates seamlessly with sklearn pipelines:
-
-```python
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
-from sklearn.svm import SVC
-from convex_feature_select import ConvexHullFeatureSelector
-
-pipe = Pipeline([
-    ("scaler",   StandardScaler()),
-    ("selector", ConvexHullFeatureSelector(
-        n_features_to_select=3,
-        top_m=50,
-        estimator=SVC(),
-        cv=5,
-    )),
-    ("clf",      SVC()),
-])
-pipe.fit(X_train, y_train)
-pipe.predict(X_test)
-```
-
----
-
-## Examples
-
-| File | Description |
-|---|---|
-| `examples/example1_breast_cancer.py` | Binary classification, breast cancer dataset |
-| `examples/example2_multiclass_pipeline.py` | Multi-class Iris + sklearn Pipeline |
-| `examples/example3_metric_only.py` | Low-level `delta_ch` and `rank_subsets` API |
-
----
-
-## Running tests
-
-```bash
-pip install -e ".[dev]"
-pytest
-```
-
----
-
-## Computational complexity
-
-| Step | Complexity |
-|---|---|
-| Convex hull construction (Quickhull) | O(n log n) average |
-| Point-in-hull query (Delaunay) | O(n log n) average |
-| **Δ_CH per subset** | **O(n log n)** |
-| Step 1 (all subsets) | O(C(d,k) · n log n) |
-| Step 2 (top-m CV) | O(m · cv · model_fit_cost) |
-
-The monotonicity of Δ_CH means only subsets of size exactly *k* need to be evaluated — subsets of smaller size can be safely pruned.
 
 ---
 

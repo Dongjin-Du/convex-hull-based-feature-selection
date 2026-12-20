@@ -1,0 +1,9 @@
+# Explicit stand-in, never mixed with OpenML.
+[data]
+kind = "waveform_generator"
+n = 5000
+data_seed = 42
+[study]
+k = 3
+methods = ["ch", "ch_all", "two_step"]
+top_m = [10,20,30,40,50]

@@ -28,8 +28,7 @@ Core idea
     Train user-supplied classification model(s) for each of the top-m subsets
     and select the one with the highest cross-validated accuracy.
 
-The two-step approach achieves accuracy comparable to exhaustive wrapper
-search at a fraction of the computational cost.
+CHFSSelector adds grouped validation and a choice of subset sizes.
 
 Public API
 ----------
@@ -44,13 +43,16 @@ classification models using feature space geometric structure revealed by
 convex hulls. (under review)
 """
 
-from .metric  import delta_ch, rank_subsets
+from chfs2 import CHFSSelector
+
+from .metric import delta_ch, rank_subsets
 from .selector import ConvexHullFeatureSelector
 
 __all__ = [
     "ConvexHullFeatureSelector",
+    "CHFSSelector",
     "delta_ch",
     "rank_subsets",
 ]
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
